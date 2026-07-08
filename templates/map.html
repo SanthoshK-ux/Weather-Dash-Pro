@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>World Weather Map — WeatherDash Pro</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800;900&display=swap" rel="stylesheet"/>
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:'Inter',sans-serif;background:#0f0c29;color:#fff;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+
+    /* TOP NAV */
+    .navbar{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:12px 24px;
+      background:rgba(15,12,41,0.95);
+      border-bottom:1px solid rgba(255,255,255,0.08);
+      z-index:1000;flex-shrink:0;flex-wrap:wrap;gap:10px;
+    }
+    .brand{font-size:1.2rem;font-weight:900;}
+    .brand span{background:linear-gradient(90deg,#a78bfa,#60a5fa,#34d399);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+    .nav-right{display:flex;gap:10px;align-items:center;}
+    .nav-btn{padding:8px 18px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:#fff;font-size:.82rem;cursor:pointer;text-decoration:none;font-family:'Inter',sans-serif;transition:.2s;}
+    .nav-btn:hover{background:rgba(255,255,255,.15);}
+    .nav-btn.active{background:linear-gradient(135deg,#a78bfa,#60a5fa);border-color:transparent;}
+
+    /* LAYER TOGGLES */
+    .layer-bar{
+      display:flex;gap:8px;align-items:center;padding:8px 24px;
+      background:rgba(15,12,41,0.9);border-bottom:1px solid rgba(255,255,255,.06);
+      flex-shrink:0;flex-wrap:wrap;
+    }
+    .layer-label{font-size:.72rem;color:rgba(255,255,255,.35);margin-right:4px;text-transform:uppercase;letter-spacing:1px;}
+    .layer-btn{padding:5px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:rgba(255,255,255,.6);font-size:.78rem;cursor:pointer;font-family:'Inter',sans-serif;transition:.2s;}
+    .layer-btn:hover,.layer-btn.on{background:rgba(167,139,250,.3);color:#fff;border-color:rgba(167,139,250,.4);}
+    #search-map{
+      flex:1;max-width:280px;padding:6px 14px;border-radius:10px;
+      border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.07);
+      color:#fff;font-size:.85rem;font-family:'Inter',sans-serif;outline:none;
+    }
+    #search-map::placeholder{color:rgba(255,255,255,.3);}
+    #search-map:focus{border-color:#a78bfa;}
+    #go-btn{padding:6px 16px;border-radius:10px;border:none;background:linear-gradient(135deg,#a78bfa,#60a5fa);color:#fff;font-size:.82rem;cursor:pointer;font-family:'Inter',sans-serif;}
+
+    /* MAIN SPLIT */
+    .main{display:flex;flex:1;overflow:hidden;}
+
+    /* MAP */
+    #map{flex:1;min-width:0;}
+
+    /* SIDE PANEL */
+    .side{
+      width:380px;flex-shrink:0;
+      background:rgba(15,12,41,0.97);
+      border-left:1px solid rgba(255,255,255,.08);
+      overflow-y:auto;display:flex;flex-direction:column;
+    }
+    .side::-webkit-scrollbar{width:4px;}
+    .side::-webkit-scrollbar-thumb{background:rgba(167,139,250,.3);border-radius:4px;}
+
+    /* PLACEHOLDER */
+    .placeholder{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;gap:14px;}
+    .placeholder .big-emoji{font-size:4rem;animation:float 3s ease-in-out infinite;}
+    @keyframes float{0%,100%{transform:translateY(0);}50%{transform:translateY(-10px);}}
+    .placeholder h3{font-size:1.2rem;font-weight:700;color:rgba(255,255,255,.8);}
+    .placeholder p{font-size:.85rem;color:rgba(255,255,255,.35);line-height:1.6;}
+
+    /* LOADING */
+    .loading{flex:1;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+    .spinner{width:48px;height:48px;border:4px solid rgba(167,139,250,.2);border-top-color:#a78bfa;border-radius:50%;animation:spin .8s linear infinite;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+    .loading p{color:rgba(255,255,255,.4);font-size:.9rem;}
+
+    /* WEATHER PANEL */
+    .w-panel{display:none;flex-direction:column;padding:20px;gap:16px;}
+
+    .w-hero{background:linear-gradient(135deg,rgba(167,139,250,.18),rgba(96,165,250,.18));border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:22px;}
+    .w-hero .country{font-size:.72rem;color:rgba(255,255,255,.4);letter-spacing:1px;margin-bottom:2px;}
+    .w-hero .city{font-size:1.8rem;font-weight:800;}
+    .w-hero .desc-row{margin-top:8px;display:flex;align-items:center;gap:8px;font-size:.9rem;color:rgba(255,255,255,.7);}
+    .w-hero .temp-row{display:flex;justify-content:space-between;align-items:flex-end;margin-top:12px;}
+    .w-hero .big-t{font-size:3.5rem;font-weight:200;line-height:1;}
+    .w-hero .sub-t{text-align:right;font-size:.8rem;color:rgba(255,255,255,.4);line-height:1.7;}
+
+    .w-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .w-stat{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px;}
+    .w-stat .ws-icon{font-size:1.4rem;margin-bottom:4px;}
+    .w-stat .ws-lbl{font-size:.65rem;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:1px;}
+    .w-stat .ws-val{font-size:1.2rem;font-weight:700;}
+    .w-stat .ws-sub{font-size:.7rem;color:rgba(255,255,255,.3);}
+
+    .section-title{font-size:.7rem;color:rgba(255,255,255,.35);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:10px;}
+
+    /* Hourly scroll */
+    .hourly-scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;}
+    .hourly-scroll::-webkit-scrollbar{height:3px;}
+    .hourly-scroll::-webkit-scrollbar-thumb{background:rgba(167,139,250,.3);border-radius:3px;}
+    .h-card{min-width:64px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 6px;text-align:center;flex-shrink:0;}
+    .h-time{font-size:.65rem;color:rgba(255,255,255,.35);margin-bottom:4px;}
+    .h-icon{font-size:1.1rem;margin-bottom:4px;}
+    .h-temp{font-size:.82rem;font-weight:700;}
+
+    /* Mini chart */
+    .mini-chart{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px;}
+    .mini-chart canvas{height:120px!important;}
+
+    /* 5 day */
+    .fc-item{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:12px;margin-bottom:8px;}
+    .fc-day{font-size:.82rem;font-weight:600;width:80px;}
+    .fc-emoji{font-size:1.2rem;}
+    .fc-desc{flex:1;text-align:center;font-size:.75rem;color:rgba(255,255,255,.45);}
+    .fc-t{font-size:.82rem;font-weight:700;}
+    .fc-t .mn{color:rgba(255,255,255,.4);font-weight:400;margin-left:6px;}
+
+    /* full details btn */
+    .full-btn{
+      display:block;width:100%;padding:12px;border-radius:14px;border:none;
+      background:linear-gradient(135deg,#a78bfa,#60a5fa);
+      color:#fff;font-size:.9rem;font-weight:700;cursor:pointer;
+      font-family:'Inter',sans-serif;text-align:center;text-decoration:none;
+      transition:.2s;
+    }
+    .full-btn:hover{opacity:.85;}
+
+    /* SUN */
+    .sun-row{display:flex;gap:10px;}
+    .sun-item{flex:1;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:12px;text-align:center;}
+    .sun-item .si-icon{font-size:1.5rem;margin-bottom:4px;}
+    .sun-item .si-lbl{font-size:.65rem;color:rgba(255,255,255,.35);text-transform:uppercase;}
+    .sun-item .si-val{font-size:.95rem;font-weight:700;}
+
+    @media(max-width:800px){
+      .side{width:100%;max-height:45vh;}
+      .main{flex-direction:column;}
+      #map{min-height:280px;}
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<div class="navbar">
+  <div class="brand">Weather<span>Dash Pro</span> &nbsp;🗺️ World Map</div>
+  <div class="nav-right">
+    <a href="/" class="nav-btn">🔍 Search</a>
+    <a href="/map" class="nav-btn active">🗺️ Map</a>
+  </div>
+</div>
+
+<!-- LAYER BAR -->
+<div class="layer-bar">
+  <span class="layer-label">Map Layer:</span>
+  <button class="layer-btn on" onclick="setLayer('streets',this)">🗺 Streets</button>
+  <button class="layer-btn" onclick="setLayer('satellite',this)">🛰 Satellite</button>
+  <button class="layer-btn" onclick="setLayer('dark',this)">🌑 Dark</button>
+  <button class="layer-btn" onclick="setLayer('topo',this)">🏔 Topo</button>
+  <span style="flex:1"></span>
+  <input id="search-map" type="text" placeholder="Search city on map..." autocomplete="off"/>
+  <button id="go-btn" onclick="searchOnMap()">Go</button>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <div id="map"></div>
+
+  <div class="side" id="side">
+    <!-- placeholder -->
+    <div class="placeholder" id="ph">
+      <div class="big-emoji">🌍</div>
+      <h3>Click anywhere on the map</h3>
+      <p>Click any city, town, or location on the world map to instantly load its live weather data, 5-day forecast, and charts.</p>
+      <p style="color:rgba(167,139,250,.6);font-size:.8rem;">📍 Supports every location worldwide</p>
+    </div>
+    <!-- loading -->
+    <div class="loading" id="ld">
+      <div class="spinner"></div>
+      <p>Fetching weather...</p>
+    </div>
+    <!-- weather panel -->
+    <div class="w-panel" id="wp"></div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  MAP SETUP
+// ══════════════════════════════════════════════
+const TILES = {
+  streets:   'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  satellite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  dark:      'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  topo:      'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+};
+const ATTR = '© OpenStreetMap contributors';
+
+const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([20, 0], 3);
+
+let currentTile = L.tileLayer(TILES.streets, { attribution: ATTR, maxZoom: 18 }).addTo(map);
+let currentMarker = null;
+let miniChart = null;
+
+function setLayer(name, btn) {
+  map.removeLayer(currentTile);
+  currentTile = L.tileLayer(TILES[name], { attribution: ATTR, maxZoom: 18 }).addTo(map);
+  document.querySelectorAll('.layer-btn').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+}
+
+// ══════════════════════════════════════════════
+//  WEATHER TILE OVERLAY (OpenWeatherMap)
+// ══════════════════════════════════════════════
+let overlayLayer = null;
+
+// ══════════════════════════════════════════════
+//  ICON HELPER
+// ══════════════════════════════════════════════
+function weatherEmoji(icon, desc) {
+  const d = (desc||'').toLowerCase();
+  if (d.includes('rain'))    return '🌧️';
+  if (d.includes('drizzle')) return '🌦️';
+  if (d.includes('snow'))    return '❄️';
+  if (d.includes('storm') || d.includes('thunder')) return '⛈️';
+  if (d.includes('mist') || d.includes('fog') || d.includes('haze')) return '🌫️';
+  if (icon && icon.includes('01')) return '☀️';
+  if (icon && icon.includes('02')) return '🌤️';
+  if (icon && (icon.includes('03')||icon.includes('04'))) return '☁️';
+  if (icon && icon.includes('09')) return '🌧️';
+  if (icon && icon.includes('10')) return '🌦️';
+  if (icon && icon.includes('11')) return '⛈️';
+  if (icon && icon.includes('13')) return '❄️';
+  if (icon && icon.includes('50')) return '🌫️';
+  return '🌡️';
+}
+
+// ══════════════════════════════════════════════
+//  SEARCH ON MAP
+// ══════════════════════════════════════════════
+async function searchOnMap() {
+  const q = document.getElementById('search-map').value.trim();
+  if (!q) return;
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1`);
+    const d = await r.json();
+    if (d.length) {
+      const lat = parseFloat(d[0].lat), lon = parseFloat(d[0].lon);
+      // Use the searched city name (what user typed) as the display name
+      const searchedName = q;
+      map.flyTo([lat, lon], 10, { duration: 1.5 });
+      fetchWeather(lat, lon, searchedName);
+    } else {
+      alert('City not found on map.');
+    }
+  } catch(e) { console.error(e); }
+}
+document.getElementById('search-map').addEventListener('keydown', e => { if(e.key==='Enter') searchOnMap(); });
+
+// ══════════════════════════════════════════════
+//  MAP CLICK
+// ══════════════════════════════════════════════
+map.on('click', async function(e) {
+  // Reverse geocode the clicked coords to get the actual place name
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${e.latlng.lat}&lon=${e.latlng.lng}&format=json`);
+    const d = await r.json();
+    // Pick the most specific name: city > town > village > county > state
+    const addr = d.address || {};
+    const placeName = addr.city || addr.town || addr.village || addr.county || addr.state || d.name || null;
+    fetchWeather(e.latlng.lat, e.latlng.lng, placeName);
+  } catch(e2) {
+    fetchWeather(e.latlng.lat, e.latlng.lng, null);
+  }
+});
+
+// ══════════════════════════════════════════════
+//  FETCH WEATHER
+// ══════════════════════════════════════════════
+async function fetchWeather(lat, lon, overrideName = null) {
+  showLoading();
+  if (currentMarker) map.removeLayer(currentMarker);
+
+  // animated pulse marker
+  const pulseIcon = L.divIcon({
+    html: `<div style="width:18px;height:18px;background:rgba(167,139,250,0.9);border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 0 rgba(167,139,250,0.6);animation:pulse 1.5s infinite;"></div>
+           <style>@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(167,139,250,0.6);}70%{box-shadow:0 0 0 14px rgba(167,139,250,0);}100%{box-shadow:0 0 0 0 rgba(167,139,250,0);}}</style>`,
+    className: '', iconAnchor: [9, 9]
+  });
+  currentMarker = L.marker([lat, lon], { icon: pulseIcon }).addTo(map);
+
+  try {
+    const res = await fetch(`/api/weather-by-coords?lat=${lat}&lon=${lon}`);
+    const data = await res.json();
+    if (data.error) { showError(data.error); return; }
+    // Override city name with the one from Nominatim (what user searched / clicked)
+    if (overrideName) data.weather.city = overrideName;
+    renderPanel(data);
+  } catch(e) {
+    showError('Failed to fetch weather. Check your API key.');
+  }
+}
+
+// ══════════════════════════════════════════════
+//  SHOW STATES
+// ══════════════════════════════════════════════
+function showLoading() {
+  document.getElementById('ph').style.display = 'none';
+  document.getElementById('ld').style.display = 'flex';
+  document.getElementById('wp').style.display = 'none';
+}
+function showError(msg) {
+  document.getElementById('ld').style.display = 'none';
+  document.getElementById('wp').style.display = 'none';
+  document.getElementById('ph').style.display = 'flex';
+  document.getElementById('ph').querySelector('h3').textContent = '⚠️ ' + msg;
+}
+
+// ══════════════════════════════════════════════
+//  RENDER WEATHER PANEL
+// ══════════════════════════════════════════════
+function renderPanel(data) {
+  document.getElementById('ld').style.display = 'none';
+  document.getElementById('ph').style.display = 'none';
+
+  const W = data.weather;
+  const hourly = data.hourly || [];
+  const daily  = data.daily  || [];
+  const emoji  = weatherEmoji(W.icon, W.description);
+
+  const pressureLabel = W.pressure < 1005 ? 'Low' : W.pressure < 1020 ? 'Normal' : 'High';
+  const visLabel      = W.visibility < 3 ? 'Poor' : W.visibility < 7 ? 'Moderate' : 'Clear';
+  const humLabel      = W.humidity < 40 ? 'Dry' : W.humidity < 60 ? 'Comfortable' : 'Humid';
+
+  // build hourly HTML
+  const hourlyHTML = hourly.map(h => `
+    <div class="h-card">
+      <div class="h-time">${h.time}</div>
+      <div class="h-icon">${weatherEmoji(h.icon,'')}</div>
+      <div class="h-temp">${h.temp}°C</div>
+    </div>`).join('');
+
+  // build forecast HTML
+  const fcHTML = daily.map(d => `
+    <div class="fc-item">
+      <div class="fc-day">${d.day}</div>
+      <div class="fc-emoji">${weatherEmoji(d.icon, d.desc)}</div>
+      <div class="fc-desc">${d.desc}</div>
+      <div class="fc-t">${d.temp_max}°C<span class="mn">${d.temp_min}°C</span></div>
+    </div>`).join('');
+
+  const wp = document.getElementById('wp');
+  wp.innerHTML = `
+    <!-- HERO -->
+    <div class="w-hero">
+      <div class="country">${W.country} &nbsp;·&nbsp; ${W.lat}°, ${W.lon}°</div>
+      <div class="city">${W.city}</div>
+      <div class="desc-row">${emoji} ${W.description}</div>
+      <div class="temp-row">
+        <div class="big-t">${W.temp}°C</div>
+        <div class="sub-t">Feels ${W.feels_like}°C<br>↓${W.temp_min}° ↑${W.temp_max}°</div>
+      </div>
+    </div>
+
+    <!-- STATS GRID -->
+    <div class="w-grid">
+      <div class="w-stat"><div class="ws-icon">💧</div><div class="ws-lbl">Humidity</div><div class="ws-val">${W.humidity}%</div><div class="ws-sub">${humLabel}</div></div>
+      <div class="w-stat"><div class="ws-icon">💨</div><div class="ws-lbl">Wind</div><div class="ws-val">${W.wind_speed} m/s</div><div class="ws-sub">${W.wind_dir}</div></div>
+      <div class="w-stat"><div class="ws-icon">🔵</div><div class="ws-lbl">Pressure</div><div class="ws-val">${W.pressure} hPa</div><div class="ws-sub">${pressureLabel}</div></div>
+      <div class="w-stat"><div class="ws-icon">👁️</div><div class="ws-lbl">Visibility</div><div class="ws-val">${W.visibility} km</div><div class="ws-sub">${visLabel}</div></div>
+    </div>
+
+    <!-- SUNRISE SUNSET -->
+    <div class="sun-row">
+      <div class="sun-item"><div class="si-icon">🌅</div><div class="si-lbl">Sunrise</div><div class="si-val">${W.sunrise}</div></div>
+      <div class="sun-item"><div class="si-icon">🌇</div><div class="si-lbl">Sunset</div><div class="si-val">${W.sunset}</div></div>
+      <div class="sun-item"><div class="si-icon">☁️</div><div class="si-lbl">Clouds</div><div class="si-val">${W.clouds}%</div></div>
+    </div>
+
+    <!-- HOURLY -->
+    ${hourlyHTML ? `<div><div class="section-title">⏱ Hourly</div><div class="hourly-scroll">${hourlyHTML}</div></div>` : ''}
+
+    <!-- MINI TEMP CHART -->
+    <div class="mini-chart">
+      <div class="section-title">🌡 Temperature Breakdown</div>
+      <canvas id="miniBar"></canvas>
+    </div>
+
+    <!-- 5 DAY -->
+    ${fcHTML ? `<div><div class="section-title">📅 5-Day Forecast</div>${fcHTML}</div>` : ''}
+
+    <!-- FULL DASHBOARD BTN -->
+    <form action="/weather" method="POST">
+      <input type="hidden" name="city" value="${W.city}"/>
+      <button type="submit" class="full-btn">📊 Open Full Dashboard →</button>
+    </form>
+  `;
+
+  wp.style.display = 'flex';
+
+  // Draw mini bar chart
+  if (miniChart) { miniChart.destroy(); miniChart = null; }
+  const ctx = document.getElementById('miniBar').getContext('2d');
+  miniChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Now', 'Feels', 'Min', 'Max'],
+      datasets: [{
+        data: [W.temp, W.feels_like, W.temp_min, W.temp_max],
+        backgroundColor: ['rgba(167,139,250,.8)','rgba(96,165,250,.8)','rgba(52,211,153,.8)','rgba(251,146,60,.8)'],
+        borderRadius: 8, borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { grid: { color: 'rgba(255,255,255,.07)' }, ticks: { color: 'rgba(255,255,255,.4)', font: { size: 10 } } },
+        x: { grid: { display: false }, ticks: { color: 'rgba(255,255,255,.4)', font: { size: 10 } } }
+      }
+    }
+  });
+
+  // popup on marker
+  if (currentMarker) {
+    currentMarker.bindPopup(`
+      <div style="font-family:Inter,sans-serif;font-size:13px;min-width:140px;">
+        <b style="font-size:15px;">${emoji} ${W.city}</b><br/>
+        <span style="color:#888;">${W.country}</span><br/>
+        <span style="font-size:20px;font-weight:300;">${W.temp}°C</span><br/>
+        <span style="color:#aaa;">${W.description}</span>
+      </div>`, { maxWidth: 200 }).openPopup();
+  }
+}
+</script>
+</body>
+</html>

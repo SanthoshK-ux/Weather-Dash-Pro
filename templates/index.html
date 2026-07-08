@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>WeatherDash Pro</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800;900&display=swap" rel="stylesheet"/>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{
+      font-family:'Inter',sans-serif;
+      min-height:100vh;
+      background:linear-gradient(135deg,#0f0c29,#302b63,#24243e);
+      display:flex;align-items:center;justify-content:center;
+      overflow:hidden;position:relative;
+    }
+    /* animated particles bg */
+    .particle{position:absolute;border-radius:50%;opacity:0.15;animation:drift linear infinite;}
+    @keyframes drift{0%{transform:translateY(100vh) rotate(0deg);}100%{transform:translateY(-100px) rotate(720deg);}}
+
+    .wrapper{
+      position:relative;z-index:10;
+      width:100%;max-width:560px;padding:20px;
+    }
+    .card{
+      background:rgba(255,255,255,0.06);
+      backdrop-filter:blur(24px);
+      border:1px solid rgba(255,255,255,0.12);
+      border-radius:32px;
+      padding:48px 40px;
+      box-shadow:0 40px 80px rgba(0,0,0,0.5);
+    }
+    .top{text-align:center;margin-bottom:36px;}
+    .logo-icon{font-size:56px;animation:float 3s ease-in-out infinite;display:inline-block;}
+    @keyframes float{0%,100%{transform:translateY(0);}50%{transform:translateY(-12px);}}
+    h1{font-size:2.6rem;font-weight:900;color:#fff;margin:10px 0 6px;}
+    h1 span{background:linear-gradient(90deg,#a78bfa,#60a5fa,#34d399);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+    .sub{color:rgba(255,255,255,0.4);font-size:.95rem;}
+
+    /* clock */
+    #clock{font-size:.85rem;color:rgba(255,255,255,0.35);margin-top:8px;letter-spacing:1px;}
+
+    /* search */
+    .search-row{display:flex;gap:10px;margin-bottom:20px;}
+    .search-wrap{flex:1;position:relative;}
+    .search-wrap input{
+      width:100%;padding:16px 22px;
+      border-radius:16px;border:2px solid rgba(255,255,255,0.1);
+      background:rgba(255,255,255,0.07);color:#fff;
+      font-size:1rem;font-family:'Inter',sans-serif;outline:none;transition:.3s;
+    }
+    .search-wrap input::placeholder{color:rgba(255,255,255,0.25);}
+    .search-wrap input:focus{border-color:#a78bfa;background:rgba(255,255,255,0.1);}
+    .btn{
+      padding:16px 26px;border-radius:16px;border:none;
+      background:linear-gradient(135deg,#a78bfa,#60a5fa);
+      color:#fff;font-size:1rem;font-weight:700;cursor:pointer;
+      font-family:'Inter',sans-serif;transition:.2s;white-space:nowrap;
+    }
+    .btn:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(167,139,250,.45);}
+
+    /* suggestions */
+    #suggestions{
+      position:absolute;top:calc(100% + 6px);left:0;right:0;
+      background:rgba(30,27,60,0.97);border:1px solid rgba(255,255,255,0.1);
+      border-radius:14px;overflow:hidden;z-index:99;display:none;
+    }
+    .sug-item{padding:12px 18px;cursor:pointer;font-size:.9rem;color:rgba(255,255,255,.7);transition:.2s;}
+    .sug-item:hover{background:rgba(167,139,250,.2);color:#fff;}
+
+    /* popular */
+    .section-label{font-size:.7rem;color:rgba(255,255,255,.25);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px;}
+    .tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;}
+    .tag{
+      padding:7px 16px;border-radius:20px;
+      background:rgba(255,255,255,0.07);
+      color:rgba(255,255,255,.6);font-size:.82rem;
+      cursor:pointer;transition:.2s;border:1px solid rgba(255,255,255,.09);
+    }
+    .tag:hover{background:rgba(167,139,250,.3);color:#fff;border-color:rgba(167,139,250,.4);}
+
+    /* history */
+    .history-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+    .history-list{display:flex;flex-wrap:wrap;gap:8px;}
+    .hist-tag{
+      padding:6px 14px;border-radius:20px;
+      background:rgba(52,211,153,.12);
+      color:rgba(52,211,153,.85);font-size:.8rem;
+      cursor:pointer;transition:.2s;border:1px solid rgba(52,211,153,.2);
+    }
+    .hist-tag:hover{background:rgba(52,211,153,.25);color:#fff;}
+    .clear-btn{font-size:.72rem;color:rgba(255,255,255,.25);cursor:pointer;background:none;border:none;font-family:'Inter',sans-serif;}
+    .clear-btn:hover{color:rgba(255,100,100,.6);}
+
+    /* features strip */
+    .features{
+      display:flex;gap:12px;margin-top:24px;
+      justify-content:center;flex-wrap:wrap;
+    }
+    .feat{
+      display:flex;align-items:center;gap:6px;
+      font-size:.75rem;color:rgba(255,255,255,.3);
+    }
+    .feat span{font-size:1rem;}
+  </style>
+</head>
+<body>
+
+<!-- Floating particles -->
+<script>
+  for(let i=0;i<18;i++){
+    const p=document.createElement('div');
+    p.className='particle';
+    const s=Math.random()*40+8;
+    p.style.cssText=`width:${s}px;height:${s}px;
+      left:${Math.random()*100}%;
+      background:${['#a78bfa','#60a5fa','#34d399','#f59e0b'][Math.floor(Math.random()*4)]};
+      animation-duration:${Math.random()*18+10}s;
+      animation-delay:${Math.random()*10}s;`;
+    document.body.appendChild(p);
+  }
+</script>
+
+<div class="wrapper">
+  <div class="card">
+    <div class="top">
+      <div class="logo-icon">🌍</div>
+      <h1>Weather<span>Dash Pro</span></h1>
+      <div class="sub">Real-time weather · 5-day forecast · Live charts</div>
+      <div id="clock"></div>
+      <a href="/map" style="display:inline-block;margin-top:14px;padding:9px 22px;border-radius:12px;background:rgba(52,211,153,.15);border:1px solid rgba(52,211,153,.3);color:rgba(52,211,153,.9);font-size:.85rem;font-weight:600;text-decoration:none;transition:.2s;" onmouseover="this.style.background='rgba(52,211,153,.3)'" onmouseout="this.style.background='rgba(52,211,153,.15)'">🗺️ Open World Weather Map</a>
+    </div>
+
+    <form action="/weather" method="POST" autocomplete="off">
+      <div class="search-row">
+        <div class="search-wrap">
+          <input type="text" name="city" id="cityInput" placeholder="Search city..." required/>
+          <div id="suggestions"></div>
+        </div>
+        <button type="submit" class="btn">⚡ Search</button>
+      </div>
+    </form>
+
+    <div class="section-label">Popular Cities</div>
+    <div class="tags">
+      {% for city in ['Chennai','Mumbai','Delhi','Bangalore','Kolkata','London','New York','Tokyo','Paris','Dubai','Sydney','Singapore'] %}
+      <span class="tag" onclick="quickSearch('{{ city }}')">{{ city }}</span>
+      {% endfor %}
+    </div>
+
+    {% if history %}
+    <div class="history-row">
+      <div class="section-label" style="margin-bottom:0">Recent Searches</div>
+      <form action="/clear-history" method="POST" style="display:inline">
+        <button class="clear-btn" type="submit">✕ Clear</button>
+      </form>
+    </div>
+    <div class="history-list" style="margin-bottom:0">
+      {% for h in history %}
+      <span class="hist-tag" onclick="quickSearch('{{ h }}')">🕐 {{ h }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="features">
+      <div class="feat"><span>📊</span>Bar &amp; Line Charts</div>
+      <div class="feat"><span>📅</span>5-Day Forecast</div>
+      <div class="feat"><span>🌡️</span>°C / °F Toggle</div>
+      <div class="feat"><span>💨</span>Wind Compass</div>
+      <div class="feat"><span>🌅</span>Sunrise / Sunset</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Live clock
+  function tick(){
+    const now=new Date();
+    document.getElementById('clock').textContent=
+      now.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})+
+      '  •  '+now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  }
+  tick(); setInterval(tick,1000);
+
+  function quickSearch(city){
+    const form=document.querySelector('form[action="/weather"]');
+    document.getElementById('cityInput').value=city;
+    form.submit();
+  }
+
+  // Autocomplete suggestions (static popular list)
+  const CITIES=['Chennai','Mumbai','Delhi','Bangalore','Kolkata','Hyderabad','Pune',
+    'London','New York','Tokyo','Paris','Dubai','Sydney','Singapore','Berlin',
+    'Toronto','Los Angeles','Chicago','Houston','Madrid','Rome','Bangkok','Seoul'];
+  const inp=document.getElementById('cityInput');
+  const sug=document.getElementById('suggestions');
+  inp.addEventListener('input',()=>{
+    const v=inp.value.trim().toLowerCase();
+    if(v.length<2){sug.style.display='none';return;}
+    const matches=CITIES.filter(c=>c.toLowerCase().startsWith(v)).slice(0,5);
+    if(!matches.length){sug.style.display='none';return;}
+    sug.innerHTML=matches.map(c=>`<div class="sug-item" onclick="quickSearch('${c}')">${c}</div>`).join('');
+    sug.style.display='block';
+  });
+  document.addEventListener('click',e=>{if(!inp.contains(e.target))sug.style.display='none';});
+</script>
+</body>
+</html>
