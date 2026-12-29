@@ -4,7 +4,7 @@ from utils.helper import format_weather, format_forecast, format_hourly
 import os
 
 app = Flask(__name__)
-app.secret_key = os.urandom(24)
+app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24)
 
 
 @app.route("/")
@@ -77,4 +77,4 @@ def clear_history():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=False)
